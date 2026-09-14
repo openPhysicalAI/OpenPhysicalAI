@@ -1,0 +1,11 @@
+services:
+  reports:
+    image: chrislusf/seaweedfs@sha256:4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15
+    restart: unless-stopped
+    env_file: ../../var/credentials/local-dataset-reports.env
+    ports:
+      - '127.0.0.1:9002:8333'
+    volumes:
+      - report-data:/data
+volumes:
+  report-data:

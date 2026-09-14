@@ -1,0 +1,56 @@
+{
+  "schema": "openphysicalai.plugins/v1",
+  "plugins": [
+    {"id":"builtin.scene-composition","version":"1.0.0","name":"Versioned scene composition","description":"Read-only world-pose scene instances with versioned asset references and explicit missing dependencies.","scope":"asset","runtime":"builtin","capabilities":["scene.layout.preview"],"enabled":true,"availability":"available"},
+    {
+      "id":"builtin.robodojo-layout", "version":"1.0.0", "name":"RoboDojo saved scene layout",
+      "description":"Bounded saved-layout composition with package-scoped USD references, world poses and procedural table geometry. Missing rooms and HDR, illustrative ground extents and material fallbacks are explicit. Requires USD asset preview; not physics validation.",
+      "scope":"asset", "runtime":"builtin", "capabilities":["asset.inspect","asset.preview","scene.layout.preview"],
+      "enabled":true,"availability":"available"
+    },
+    {
+      "id":"builtin.usd-asset", "version":"1.0.0", "name":"USD composed asset preview",
+      "description":"Package-scoped USD/USDC composition and 3D geometry using Hugging Face USD Web Viewer 0.2.1 in a browser Worker. External package references are blocked; unsupported composition and material features are reported. Not physics validation.",
+      "scope":"asset", "runtime":"builtin", "capabilities":["asset.inspect","asset.preview"],
+      "enabled":true,"availability":"available"
+    },
+    {
+      "id": "builtin.robot-model", "version": "1.0.0", "name": "Robot and scene asset preview",
+      "description": "Read-only URDF/MJCF geometry, joint and declared dependency inspection. Bound assets are inspected separately when a scene has no stored instance transforms. Not physics validation.",
+      "scope": "asset", "runtime": "builtin", "capabilities": ["asset.inspect", "asset.preview", "scene.bindings.preview"],
+      "enabled": true, "availability": "available"
+    },
+    {
+      "id": "builtin.video", "version": "1.0.0", "name": "MP4 video preview",
+      "description": "Read-only MP4 playback after an ISO BMFF header check. Decoding remains browser-dependent.",
+      "scope": "file", "runtime": "builtin", "capabilities": ["file.preview"],
+      "extensions": ["mp4"], "renderer": "video", "enabled": true, "availability": "available"
+    },
+    {
+      "id": "builtin.json", "version": "1.0.0", "name": "JSON preview",
+      "description": "Bounded, read-only JSON document preview up to 512 KiB; does not execute instructions or validate dataset semantics.",
+      "scope": "file", "runtime": "builtin", "capabilities": ["file.preview"],
+      "extensions": ["json"], "renderer": "json", "enabled": true, "availability": "available"
+    },
+    {
+      "id": "builtin.text", "version": "1.0.0", "name": "Text and Markdown preview",
+      "description": "UTF-8 text and Markdown displayed as plain text, up to 64 KiB. Embedded HTML and scripts are not executed.",
+      "scope": "file", "runtime": "builtin", "capabilities": ["file.preview"],
+      "extensions": ["md", "txt"], "renderer": "text", "enabled": true, "availability": "available"
+    },
+    {
+      "id": "builtin.lerobot", "version": "1.3.0", "name": "LeRobot dataset reader",
+      "description": "LeRobot v2.1 and v3.0 episode discovery, bounded state/action curves and metadata-linked video playback. All frame timestamps and declared offsets are checked before linking; media PTS and hardware synchronization are not certified. Large Parquet objects use verified HTTP ranges and selected columns.",
+      "scope": "dataset", "runtime": "builtin", "capabilities": ["dataset.inspect", "dataset.episodes", "dataset.timeseries", "dataset.metadata_linked_preview"],
+      "supportedVersions": ["v2.1", "v3.0"],
+      "requirements": {"v3.0": {"runtime": "trusted_python_with_pyarrow", "readiness": "checked_on_use"}},
+      "enabled": true, "availability": "available"
+    },
+    {
+      "id": "builtin.usd", "version": "1.0.0", "name": "USD structure inspection",
+      "description": "Bounded USD structure inspection. Does not claim full scene rendering, dependency loading, or physics replay.",
+      "scope": "file", "runtime": "builtin", "capabilities": ["file.inspect"],
+      "extensions": ["usd", "usda", "usdc", "usdz"], "renderer": "usd", "enabled": true, "availability": "available"
+    }
+  ]
+}

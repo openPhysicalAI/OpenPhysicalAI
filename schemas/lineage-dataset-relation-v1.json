@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:openphysicalai:lineage:dataset-relation:1",
+  "title": "OpenPhysicalAI dataset relation Job facet",
+  "type": "object",
+  "required": ["_producer", "_schemaURL", "relation", "verification"],
+  "properties": {
+    "_producer": {"type": "string", "format": "uri"},
+    "_schemaURL": {"const": "urn:openphysicalai:lineage:dataset-relation:1"},
+    "relation": {
+      "type": "object",
+      "required": ["id", "datasetRef", "provenance"],
+      "properties": {
+        "id": {"type": "string"},
+        "datasetRef": {"type": "string"},
+        "provenance": {"type": "object"}
+      }
+    },
+    "verification": {"enum": ["declaration", "verified_publication"]}
+  }
+}

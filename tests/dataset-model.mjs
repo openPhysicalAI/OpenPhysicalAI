@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {datasetRef,renderDatasetMarkdown} from '../apps/web/dataset-model.js';
+import {addReference,datasetReference} from '../apps/web/assistant-context.js';
+import {taskUsesDataset} from '../apps/web/run-state.js';
+const a={id:'demo',version:'v1',name:'Demo'}, b={...a,version:'v2'};
+assert.equal(datasetRef(a),'demo@7631');
+assert.notEqual(datasetRef(a),datasetRef(b));
+assert.equal(addReference([datasetReference(a)],datasetReference(b)).length,2);
+assert.equal(taskUsesDataset({config:{sourceSnapshot:a}},datasetRef(a)),true);
+assert.equal(taskUsesDataset({config:{sourceSnapshot:a}},datasetRef(b)),false);
+assert.equal(datasetRef({id:'demo',version:'\u7248\u672c/@2'}),'demo@'+Buffer.from('\u7248\u672c/@2').toString('hex'));
+const rendered=renderDatasetMarkdown('# Read\n<script>alert(1)</script>\n\n```python\nread()\n```\n**Independent clips**');
+assert.match(rendered,/<h2>Read<\/h2>/);
+assert.match(rendered,/&lt;script&gt;/);
+assert.doesNotMatch(rendered,/<script>/);
+assert.match(rendered,/<pre><code>read\(\)<\/code><\/pre>/);
+assert.match(rendered,/<strong>Independent clips<\/strong>/);
+console.log('✓ Dataset pair references, distinct mentions, frozen inputs and safe Markdown');

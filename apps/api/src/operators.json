@@ -1,0 +1,66 @@
+{
+  "schema": "openphysicalai.operator-catalog/v1",
+  "operators": [
+    {
+      "id": "lerobot-prepare", "version": "1", "name": "LeRobot, prepare for training.",
+      "description": "There is scope to read LeRobot Episode, screen and isolate invalid footage, divided by Episode, and export native expression and official Loader read it back; new data sets are generated after visible release.",
+      "resourceTypes": ["ssh_machine", "kubernetes_cluster"], "domain": "data_preparation",
+      "inputAccess": "scoped_dataset_grants", "inputSchemes": ["s3"],
+      "outputKind": "training_dataset", "publishesDataset": true,
+      "resultContract": "lerobot_preparation", "timeoutSeconds": 1800
+    },
+    {
+      "id": "isaac-humanoid-capture", "version": "1", "name": "Isaac H1 human robot collection",
+      "description": "Fixed indoor scenes, official H1 walk-by strategy drive, collect RGB-D and 19 joints, and release them back after validation.",
+      "resourceTypes": ["ssh_machine", "kubernetes_cluster"], "domain": "simulation",
+      "inputAccess": "none", "outputKind": "simulation_capture", "publishesDataset": true,
+      "resultContract": "humanoid_capture", "timeoutSeconds": 600
+    },
+    {
+      "id": "indoor-driving-capture", "version": "1", "name": "Indoor vehicle video collection",
+      "description": "Loads the built-in warehouse scene, MujoCo differential wheel controller drives, collects synchronized RGB/ Depth/ Status actions, uploads the exclusive object after experience release data set.",
+      "resourceTypes": ["ssh_machine", "kubernetes_cluster"], "domain": "simulation",
+      "inputAccess": "none", "outputKind": "simulation_capture", "publishesDataset": true,
+      "resultContract": "indoor_capture", "timeoutSeconds": 600
+    },
+    {
+      "id": "simulation-smoke", "version": "1", "name": "Simulation of the physical smoke test",
+      "description": "Use 120-step physical simulations of the built-in free-fall scene of the configured operating environment, without reading data sets, without implementing strategies or generating training data.",
+      "resourceTypes": ["ssh_machine", "kubernetes_cluster"], "domain": "simulation",
+      "inputAccess": "none", "outputKind": "diagnostic", "publishesDataset": false,
+      "resultContract": "simulation_physics", "timeoutSeconds": 600
+    },
+    {
+      "id": "runtime-check", "version": "1", "name": "Environment diagnostic",
+      "description": "Check Python and operating systems, not read data sets, not run models.",
+      "resourceTypes": ["ssh_machine", "kubernetes_cluster"],
+      "inputAccess": "none", "outputKind": "diagnostic", "publishesDataset": false,
+      "resultContract": "runtime", "timeoutSeconds": 120,
+      "kubernetesResources": {"requests": {"cpu": "100m", "memory": "64Mi"}, "limits": {"cpu": "1", "memory": "256Mi"}}
+    },
+    {
+      "id": "dataset-inspect", "version": "1", "name": "Local directory inspection",
+      "description": "Lists a maximum of 100 direct sub-items of the local directory of the execution worker, which do not recur and do not read the contents of the document.",
+      "resourceTypes": ["ssh_machine", "kubernetes_cluster"],
+      "inputAccess": "local_directory", "inputSchemes": ["absolute_path", "file"], "outputKind": "diagnostic", "publishesDataset": false,
+      "resultContract": "directory", "timeoutSeconds": 120,
+      "kubernetesResources": {"requests": {"cpu": "100m", "memory": "64Mi"}, "limits": {"cpu": "1", "memory": "256Mi"}}
+    },
+    {
+      "id": "dataset-access-check", "version": "1", "name": "Object storage access check",
+      "description": "Reads the head of the frozen sample object and writes, reads back, cleans up the running of the only small check.",
+      "resourceTypes": ["ssh_machine", "kubernetes_cluster"],
+      "inputAccess": "scoped_object_grant", "inputSchemes": ["s3"], "outputKind": "diagnostic", "publishesDataset": false,
+      "resultContract": "object_access", "timeoutSeconds": 120,
+      "kubernetesResources": {"requests": {"cpu": "100m", "memory": "64Mi"}, "limits": {"cpu": "1", "memory": "256Mi"}}
+    },
+    {
+      "id": "hawor-runtime-check", "version": "1", "name": "HaWoR environment diagnostic",
+      "description": "Check CUDA, dependency and documentation in the fixed summary mirror already in existence in the developers; do not carry model weights and do not perform reasoning.",
+      "resourceTypes": ["ssh_machine"],
+      "inputAccess": "none", "outputKind": "diagnostic", "publishesDataset": false,
+      "resultContract": "hawor_environment", "timeoutSeconds": 120,
+      "requirements": {"docker": true, "gpuCount": 1, "imageSetting": "haworImage"}
+    }
+  ]
+}

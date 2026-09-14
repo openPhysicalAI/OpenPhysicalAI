@@ -1,0 +1,16 @@
+# Dependencies and generated artifacts
+node_modules/
+target/
+dist/
+coverage/
+__pycache__/
+.pytest_cache/
+.venv/
+.DS_Store
+
+# Runtime data, credentials, archives, and local evidence
+/var/
+/apps/api/var/
+.env
+.env.*
+!.env.example

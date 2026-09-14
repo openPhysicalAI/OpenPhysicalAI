@@ -1,0 +1,41 @@
+{
+  "schema": "openphysicalai.simulation-engines/v1",
+  "engines": [
+    {
+      "id": "isaac-sim", "name": "NVIDIA Isaac Sim", "kind": "gpu_physics",
+      "managed": false, "status": "adapter_available",
+      "description": "USD scenes, robotic digital twinning and sensor simulations; current platform adaptor provides windowless physical smoke testing.",
+      "formats": ["USD", "USDA", "USDC", "USDZ", "URDF"],
+      "capabilities": ["rigid_body", "rgb", "depth", "segmentation", "lidar", "state", "action"],
+      "backends": ["cpu"], "requiresGpu": true,
+      "adapterVersion": "1", "versionPolicy": "Isaac Sim 4.5.x / 5.x core API; newer major versions require a separate adapter",
+      "implementedOperations": ["physics_smoke", "humanoid_capture"],
+      "plannedOperations": ["scene_rollout", "dataset_replay", "synthetic_dataset", "policy_evaluation"],
+      "documentationUrl": "https://docs.isaacsim.omniverse.nvidia.com/5.1.0/python_scripting/manual_standalone_python.html"
+    },
+    {
+      "id": "mujoco", "name": "MuJoCo", "kind": "physics",
+      "managed": false, "status": "adapter_available",
+      "description": "MJCF / URL simulator with robotic control; current adapter uses MujoCo CPU physical step, not equivalent to MJX.",
+      "formats": ["MJCF", "URDF"],
+      "capabilities": ["rigid_body", "rgb", "depth", "segmentation", "state", "action"],
+      "backends": ["cpu"], "requiresGpu": false,
+      "adapterVersion": "1", "versionPolicy": "MuJoCo 3.x Python API; exact installed version is checked at runtime",
+      "implementedOperations": ["physics_smoke", "indoor_driving_capture"],
+      "plannedOperations": ["scene_rollout", "dataset_replay", "synthetic_dataset", "policy_evaluation"],
+      "documentationUrl": "https://mujoco.readthedocs.io/en/stable/python.html"
+    },
+    {
+      "id": "genesis", "name": "Genesis", "kind": "gpu_physics",
+      "managed": false, "status": "adapter_available",
+      "description": "Multiphysical and parallel robot simulations; current adapters provide CPU / CUDA fresh smoke tests, and other solvers need to be independently validated.",
+      "formats": ["MJCF", "URDF", "OBJ", "STL", "GLB", "GLTF"],
+      "capabilities": ["rigid_body", "rgb", "depth", "segmentation", "state", "action"],
+      "backends": ["cpu", "cuda"], "requiresGpu": false,
+      "adapterVersion": "1", "versionPolicy": "genesis-world Python API; exact installed version is checked at runtime",
+      "implementedOperations": ["physics_smoke"],
+      "plannedOperations": ["scene_rollout", "dataset_replay", "synthetic_dataset", "policy_evaluation"],
+      "documentationUrl": "https://genesis-world.readthedocs.io/en/latest/user_guide/getting_started/hello_genesis.html"
+    }
+  ]
+}

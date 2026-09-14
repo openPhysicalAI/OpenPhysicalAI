@@ -1,0 +1,5 @@
+FROM nvcr.io/nvidia/isaac-sim@sha256:f3563cb2ba0c18af0b2fb321360dcb73a917b899f879e3213623d6bee484fa54
+# For an offline build, copy an existing trusted imageio-ffmpeg 0.6.0 package
+# into the build context as imageio_ffmpeg/. The fixed binary hash is verified.
+COPY --chown=1234:1234 imageio_ffmpeg /isaac-sim/kit/python/lib/python3.11/site-packages/imageio_ffmpeg
+RUN echo 'e7e7fb30477f717e6f55f9180a70386c62677ef8a4d4d1a5d948f4098aa3eb99  /isaac-sim/kit/python/lib/python3.11/site-packages/imageio_ffmpeg/binaries/ffmpeg-linux-x86_64-v7.0.2' | sha256sum --check

@@ -1,0 +1,35 @@
+{
+  "name": "open-physical-ai",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local workbench for embodied AI research and development",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "start": "node scripts/dev.mjs",
+    "api": "cargo run --locked -p openphysicalai-api",
+    "web": "node apps/web/dev-server.mjs",
+    "test": "npm run test:api && npm run test:web",
+    "test:workflows": "cargo test -p openphysicalai-api workflow && node tests/workflow-drafts.mjs",
+    "test:plugins": "cargo test -p openphysicalai-api plugins && cargo test -p openphysicalai-api dataset_reader && cargo test -p openphysicalai-api usd_preview && node tests/plugins-ui.mjs && node tests/dataset-series.mjs && node tests/reader-playback.mjs",
+    "test:simulation": "python3 tests/test_simulation_worker.py && python3 tests/test_indoor_capture.py && python3 tests/test_simulation_container.py && node tests/simulation-ui.mjs",
+    "test:i18n": "node tests/i18n.mjs",
+    "test:asset-preview": "cargo test -p openphysicalai-api asset_preview && node tests/asset-preview.mjs",
+    "check": "npm run check:format && npm run check:syntax && npm test",
+    "test:web": "node tests/smoke.mjs && node tests/i18n.mjs && node tests/dataset-tags.mjs && node tests/dataset-model.mjs && node tests/dataset-catalog.mjs && node tests/simulation-ui.mjs && node tests/plugins-ui.mjs && node tests/dataset-series.mjs && node tests/reader-playback.mjs && node tests/dataset-preparation.mjs && node tests/asset-preview.mjs && node tests/workflow-drafts.mjs",
+    "test:api": "cargo test --locked -p openphysicalai-api",
+    "check:syntax": "node scripts/check-syntax.mjs",
+    "check:format": "cargo fmt --all -- --check",
+    "build": "cargo build --locked --release -p openphysicalai-api",
+    "start:release": "node scripts/dev.mjs --release",
+    "release:pack": "python3 scripts/package-release.py",
+    "release:smoke": "python3 scripts/release-smoke.py"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@huggingface/usd-web-viewer": "0.2.1",
+    "three": "0.180.0"
+  }
+}

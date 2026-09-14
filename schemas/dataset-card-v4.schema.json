@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OpenPhysicalAI Dataset Card v4 response item",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id","name","version","lifecycle","sourceUri","storageBackendId","tags","revision","card","createdAt","updatedAt"],
+  "properties": {
+    "id": {"type":"string","minLength":1,"description":"New records use UUID v4; historical IDs remain unchanged."},
+    "name": {"type":"string","minLength":1,"maxLength":200},
+    "version": {"type":"string","minLength":1,"description":"Immutable label, at most 120 UTF-8 bytes. UNIQUE(name, version)."},
+    "lifecycle": {"enum":["draft","registered","published","archived"]},
+    "sourceUri": {"type":"string"},
+    "storageBackendId": {"type":["string","null"]},
+    "tags": {"type":"array","maxItems":20,"uniqueItems":true,"items":{"type":"string","minLength":1,"maxLength":40}},
+    "revision": {"type":"integer","minimum":1},
+    "createdAt": {"type":"string","format":"date-time"},
+    "updatedAt": {"type":"string","format":"date-time"},
+    "card": {
+      "type":"object","additionalProperties":false,
+      "required":["schemaVersion","readme","attributes","resources"],
+      "properties": {
+        "schemaVersion":{"const":1},
+        "readme":{"type":"string","description":"Markdown, at most 128 KiB UTF-8. Physically stored in readme TEXT."},
+        "attributes":{"$ref":"#/$defs/attributes"},
+        "resources":{"type":"array","maxItems":64,"items":{"$ref":"#/$defs/resource"},"description":"Unique keys; at most 96 KiB including wrappers, 64 KiB of actual configuration/references."}
+      }
+    }
+  },
+  "$defs": {
+    "facet":{"type":"array","maxItems":32,"uniqueItems":true,"items":{"type":"string","minLength":1,"maxLength":80}},
+    "count":{"type":"integer","minimum":0,"maximum":9007199254740991},
+    "attributes":{
+      "type":"object","additionalProperties":false,
+      "description":"At most 16 KiB. Declared discovery attributes, not quality certification. Unknown values are absent.",
+      "properties":{
+        "organizations":{"$ref":"#/$defs/facet"},
+        "formats":{"$ref":"#/$defs/facet"},
+        "modalities":{"$ref":"#/$defs/facet"},
+        "embodiments":{"$ref":"#/$defs/facet"},
+        "tasks":{"$ref":"#/$defs/facet"},
+        "scenes":{"$ref":"#/$defs/facet"},
+        "sampleUnit":{"type":"string","minLength":1,"maxLength":80},
+        "statistics":{"type":"object","additionalProperties":false,"properties":{
+          "episodeCount":{"$ref":"#/$defs/count"},
+          "frameCount":{"$ref":"#/$defs/count"},
+          "sizeBytes":{"$ref":"#/$defs/count"},
+          "durationSeconds":{"type":"number","minimum":0,"maximum":9007199254740991}
+        }}
+      }
+    },
+    "resource":{
+      "oneOf":[
+        {"type":"object","additionalProperties":false,"required":["key","role","config"],"properties":{
+          "key":{"type":"string","minLength":1,"maxLength":120},
+          "role":{"type":"string","minLength":1},
+          "config":{"description":"Bounded extension configuration, preserved losslessly from legacy artifacts."}
+        }},
+        {"type":"object","required":["key","role"],"properties":{
+          "key":{"type":"string","minLength":1,"maxLength":120},
+          "role":{"type":"string","minLength":1},
+          "path":{"type":"string","minLength":1},
+          "uri":{"type":"string","minLength":1}
+        },"not":{"required":["config"]},"oneOf":[{"required":["path"]},{"required":["uri"]}]}
+      ]
+    }
+  }
+}

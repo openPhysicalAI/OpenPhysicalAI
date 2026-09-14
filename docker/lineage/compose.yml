@@ -1,0 +1,33 @@
+services:
+  database:
+    image: postgres:14
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: marquez
+      POSTGRES_USER: marquez
+      POSTGRES_PASSWORD: marquez
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U marquez -d marquez"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - lineage-data:/var/lib/postgresql/data
+    networks: [lineage]
+  marquez:
+    image: marquezproject/marquez:0.50.0@sha256:6d8a2c2cdb28a4f6d13f9ca6f8cc055d8312c4dee204ebeb848efdd76e6ab30e
+    platform: linux/amd64
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      POSTGRES_HOST: database
+      SEARCH_ENABLED: 'false'
+    ports:
+      - '127.0.0.1:5007:5000'
+    networks: [lineage]
+networks:
+  lineage:
+volumes:
+  lineage-data:

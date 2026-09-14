@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict';
+import { datasetTags, tagFacets, filterByTags, renderTagFilter, renderDatasetTags } from '../apps/web/dataset-tags.js';
+import { setLocale } from '../apps/web/i18n.js';
+
+const items = [{id:'a', tags:['RGB','rgb','\u5ba4\u5185']}, {id:'b',tags:['rgb','hand pose']}, {id:'c'}, {id:'d',tags:[]}];
+const ids = values => values.map(item => item.id);
+assert.equal(datasetTags(items[0]).length,2);
+assert.deepEqual(tagFacets(items).find(facet => facet.key === 'rgb'),{key:'rgb',label:'RGB',count:2});
+assert.deepEqual(ids(filterByTags(items,{tags:['RGB','\u5ba4\u5185']})),['a']);
+assert.deepEqual(ids(filterByTags(items,{tags:['RGB','\u5ba4\u5185'],mode:'any'})),['a','b']);
+assert.deepEqual(ids(filterByTags(items,{tags:['rg']})),[]);
+assert.deepEqual(ids(filterByTags(items,{untagged:true})),['c','d']);
+assert.deepEqual(ids(filterByTags(items)),['a','b','c','d']);
+assert.deepEqual(ids(filterByTags(items.filter(item => item.id === 'b'),{tags:['\u5ba4\u5185']})),[]);
+assert.deepEqual(datasetTags({tags:[null,1,' ', ' \u5ba4\u5185 ']}),['\u5ba4\u5185']);
+
+setLocale('en',{persist:false});
+const clean = value => value.replace(/<!--[\s\S]*?-->/g,'');
+const toolbar = clean(renderTagFilter(items,{tags:['RGB'],mode:'all',untagged:false},2));
+assert.match(toolbar,/Filter by tags/);
+assert.match(toolbar,/Showing 2 of 4 datasets/);
+assert.match(toolbar,/Remove tag filter RGB/);
+assert.doesNotMatch(toolbar,/<option value="rgb"/i,'Selected tags must not appear twice');
+assert.match(clean(renderTagFilter(items,{tags:['RGB','\u5ba4\u5185'],mode:'any',untagged:false},2)),/value="any" selected/);
+const hostile='<img src=x onerror=alert(1)>';
+assert.doesNotMatch(renderDatasetTags({tags:[hostile]}),/<img/);
+assert.doesNotMatch(renderTagFilter([{tags:[hostile]}],{tags:[],mode:'all',untagged:false},1),/<img/);
+assert.match(clean(renderDatasetTags({tags:['a','b','c','d']})),/>\+1</);
+setLocale('zh-CN',{persist:false});
+assert.match(clean(renderTagFilter(items,{tags:[],mode:'all',untagged:false},4)),/\u6807\u7b7e\u7b5b\u9009/);
+setLocale('en',{persist:false});
+console.log('Dataset tag tests passed: filtering, facets, empty tags, localization, escaping.');

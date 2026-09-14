@@ -1,0 +1,50 @@
+name: Regression and release checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run check:syntax
+      - run: npm run test:web
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --component rustfmt
+      - run: cargo +stable fmt --all -- --check
+      - run: cargo +stable test --locked -p openphysicalai-api
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: rustup toolchain install stable --profile minimal
+      - run: python3 -m unittest discover -s tests -p test_package_release.py
+      - run: npm run release:pack -- "$GITHUB_SHA"
+      - name: Verify and extract the source archive
+        run: |
+          npm run release:pack -- "$GITHUB_SHA" --verify dist/openphysicalai-*-source.tar.gz
+          cd dist
+          sha256sum -c openphysicalai-*-source.tar.gz.sha256
+          tar -xzf openphysicalai-*-source.tar.gz -C "${RUNNER_TEMP}"
+      - name: Install and verify the packaged launcher
+        env:
+          RUSTUP_TOOLCHAIN: stable
+        run: |
+          cd "${RUNNER_TEMP}"/openphysicalai-*
+          npm ci --ignore-scripts
+          npm run release:smoke

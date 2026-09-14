@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
+  <link rel="stylesheet" href="./asset-preview.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="OpenPhysicalAI workbench for embodied AI data and simulation">
+  <meta name="api-base" content="http://127.0.0.1:8080">
+  <title>OpenPhysicalAI · Embodied AI Platform</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/lineage.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></div>
+        <div><strong>OpenPhysicalAI</strong><small>Embodied Intelligence Platform</small></div>
+      </div>
+      <nav class="navigation" aria-label="Main navigation">
+        <button class="nav-item active" data-page="overview"><span class="nav-icon">OV</span><span>Workspace</span></button>
+        <div class="nav-label">Business centers</div>
+        <div id="center-navigation"></div>
+        <div class="nav-label">Administration</div>
+        <button class="nav-item" data-page="settings" style="--center-color:#64748b"><span class="nav-icon">CFG</span><span>Settings</span></button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="runtime-card">
+          <div class="status-line"><span class="status-dot" id="server-dot"></span><b>Local service</b><span id="server-label">Connecting</span></div>
+          <small>Web UI · Local Runtime</small>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main-shell">
+      <header class="topbar">
+        <button class="icon-button mobile-only" id="menu-button" aria-label="Open navigation">☰</button>
+        <div class="breadcrumb"><span>OpenPhysicalAI</span><i>/</i><b id="breadcrumb-current">Workspace</b></div>
+        <div class="topbar-actions">
+          <label class="locale-switch"><span aria-hidden="true">◎</span><select data-locale-select aria-label="Interface language"><option value="en">English</option><option value="zh-CN">Simplified Chinese</option></select></label>
+          <label class="search-box"><span>⌕</span><input id="global-search" placeholder="Search datasets, assets, runs…"></label>
+          <button class="ghost-button" id="refresh-button">Refresh</button>
+          <button class="avatar-button" title="Current user">OP</button>
+        </div>
+      </header>
+
+      <aside class="implementation-notice" role="note">K8s / SSH tasks and runtime checks are integrated. MuJoCo supports built-in indoor driving capture and dataset publication. General scenes, replay, training, HaWoR inference and evaluation are not integrated yet.</aside>
+      <section class="page-container" id="page" aria-live="polite">
+        <div class="loading-state"><span class="spinner"></span><p>Loading OpenPhysicalAI…</p></div>
+      </section>
+    </main>
+  </div>
+
+  <dialog class="modal" id="dataset-method-dialog">
+    <section class="modal-panel">
+      <div class="modal-head"><div><span class="eyebrow">Dataset Creation</span><h2>New dataset</h2></div><button type="button" class="icon-button" data-dialog-close="dataset-method-dialog" aria-label="Close">×</button></div>
+      <p class="modal-intro">Choose a data source. All options create a dataset version with traceable metadata, regardless of where the files are stored.</p>
+      <div class="dataset-method-grid">
+        <button type="button" class="dataset-method-option" data-dataset-method="manual">
+          <span class="method-icon">MD</span><span><b>Register metadata manually</b><small>Enter a name, version, description and supported embodiments.</small></span><i>→</i>
+        </button>
+        <button type="button" class="dataset-method-option" data-dataset-method="object-uri">
+          <span class="method-icon object">URI</span><span><b>Register a storage URI</b><small>Paste an s3:// URI to register a dataset version.</small></span><i>→</i>
+        </button>
+        <button type="button" class="dataset-method-option" data-dataset-method="open-dataset">
+          <span class="method-icon open">OPEN</span><span><b>Register an open dataset</b><small>Register a public dataset by reference and preserve its source lineage.</small></span><i>→</i>
+        </button>
+      </div>
+      <div class="modal-actions"><button type="button" class="ghost-button" data-dialog-close="dataset-method-dialog">Cancel</button></div>
+    </section>
+  </dialog>
+
+  <dialog class="modal" id="dataset-tags-dialog">
+    <form id="dataset-tags-form">
+      <div class="modal-head"><div><span class="eyebrow">Dataset Tags</span><h2>Edit tags</h2></div><button type="button" class="icon-button" data-dialog-close="dataset-tags-dialog" aria-label="Close">×</button></div>
+      <p id="dataset-tags-name" class="modal-intro"></p>
+      <label class="field"><span>Tags</span><textarea name="tags" rows="3" maxlength="1000" placeholder="e.g. egocentric, hand-pose, indoor"></textarea><small>Separate with commas or new lines. Up to 20 tags, 40 characters each. Leave blank to remove all tags.</small></label>
+      <p class="modal-intro">Tags organize datasets without changing files, version contents or run history.</p>
+      <p id="dataset-tags-error" class="dataset-tags-error" role="alert"></p>
+      <div class="modal-actions"><button type="button" class="ghost-button" data-dialog-close="dataset-tags-dialog">Cancel</button><button type="submit" class="primary-button">Save tags</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="modal storage-modal" id="dataset-uri-dialog">
+    <form id="dataset-uri-form">
+      <div class="modal-head"><div><span class="eyebrow">Dataset Creation · Object URI</span><h2>Register dataset from storage</h2></div><button type="button" class="icon-button" data-dialog-close="dataset-uri-dialog" aria-label="Close">×</button></div>
+      <p class="modal-intro">Register the dataset version and storage location without copying files. The assistant can use documentation and samples to plan readers and pipelines.</p>
+      <div class="form-grid">
+        <label class="field"><span>Dataset name</span><input name="name" required maxlength="80" placeholder="EgoDemo"></label>
+        <label class="field"><span>Version</span><input name="version" value="v1" maxlength="40"></label>
+        <label class="field field-wide"><span>Object storage path</span><input name="sourceUri" required placeholder="s3://my-bucket/dataset/v1/"><small>Supported URI schemes include s3://, gs://, oss://, obs://, and cos://.</small></label>
+        <label class="field"><span>Storage resource (optional)</span><select name="storageBackendId" id="dataset-uri-storage-backend"></select></label>
+        <label class="field field-wide"><span>Tags</span><input name="tags" maxlength="1000" placeholder="e.g. egocentric, hand-pose, indoor"><small>Separate with commas. Up to 20 tags, 40 characters each.</small></label>
+<label class="field field-wide"><span>Dataset documentation (Markdown)</span><textarea name="description" rows="10" placeholder="Overview, format, modalities, directory structure, reading examples, timestamps, coordinates, scale, limitations and evidence. Mark unknowns explicitly."></textarea><small>Documentation helps the assistant understand data; it does not verify files or reader code.</small></label>
+      </div>
+      <div class="modal-actions"><button type="button" class="ghost-button" data-dialog-close="dataset-uri-dialog">Cancel</button><button type="submit" class="primary-button" id="dataset-uri-submit">Register managed dataset</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="modal catalog-modal" id="open-dataset-dialog">
+    <section class="modal-panel">
+      <div class="modal-head"><div><span class="eyebrow">Public Dataset Catalog</span><h2>Register an open dataset</h2></div><button type="button" class="icon-button" data-dialog-close="open-dataset-dialog" aria-label="Close">×</button></div>
+      <div class="catalog-note"><b>Current scope</b><span>Only displays data sets that can be read without authentication. Imports use external references without copying large-scale original objects; prior to use, they still need to follow the licensing and reference requirements of the data sets.</span></div>
+      <div class="catalog-toolbar"><label class="catalog-search"><span>⌕</span><input id="open-dataset-search" placeholder="Search datasets, robots, scenes or tasks"></label><div class="catalog-links"><a href="https://robotics-transformer-x.github.io/" target="_blank" rel="noopener noreferrer">Open X website ↗</a><a href="https://droid-dataset.github.io/" target="_blank" rel="noopener noreferrer">DROID website ↗</a><button type="button" class="ghost-button" data-action="open-public-dataset-register">Register public dataset</button></div></div>
+      <div class="open-dataset-list" id="open-dataset-list"><div class="loading-state compact"><span class="spinner"></span><p>Loading Open Data Directory...</p></div></div>
+      <div class="modal-actions"><button type="button" class="ghost-button" data-dialog-close="open-dataset-dialog">Close</button></div>
+    </section>
+  </dialog>
+
+  <dialog class="modal public-dataset-modal" id="public-dataset-dialog">
+    <form id="public-dataset-form">
+      <div class="modal-head"><div><span class="eyebrow">Public Dataset Registration</span><h2>Register public dataset</h2></div><button type="button" class="icon-button" data-dialog-close="public-dataset-dialog" aria-label="Close">×</button></div>
+      <p class="modal-intro">Register the official location, reading instructions and semantics as a dataset version. Files remain external and are not downloaded or verified.</p>
+      <div class="form-section"><b>Catalog & data locations</b><span>This will be used to verify URI format and directory uniqueness.</span></div>
+      <div class="form-grid">
+        <label class="field"><span>Source ID</span><input name="catalogId" required pattern="[a-z0-9-]+" placeholder="For example, droid-rlds"></label>
+        <label class="field"><span>Display name</span><input name="name" required maxlength="80" placeholder="For example, the DROID."></label>
+        <label class="field"><span>Reader name</span><input name="registeredName" placeholder="For example, droid"></label>
+        <label class="field"><span>Version</span><input name="version" placeholder="For example, social-rlds"></label>
+        <label class="field field-wide"><span>Public data URI</span><input name="uri" required placeholder="gs ://、s3:// Or https://www.un.org/sc/"></label>
+        <label class="field"><span>Sample data URI</span><input name="sampleUri" placeholder="Optional, to be verified first"></label>
+        <label class="field"><span>Raw data URI</span><input name="rawUri" placeholder="Optional"></label>
+        <label class="field"><span>Native format</span><input name="format" required placeholder="RLDS / LeRobot / HDF5"></label>
+        <label class="field"><span>Catalog parameters</span><input name="dataDir" placeholder="Like gs. ://.../droid"></label>
+        <label class="field"><span>Split</span><input name="split" value="train"></label>
+        <label class="field"><span>Episode count</span><input name="episodes" type="number" min="0" step="1"></label>
+        <label class="field"><span>Size (GB)</span><input name="sizeGb" type="number" min="0" step="0.1"></label>
+      </div>
+      <div class="form-section"><b>Embodiment, scene & task semantics</b><span>These texts will enter Dataset Card for data assistants to generate Reader and Pipeline.</span></div>
+      <div class="form-grid">
+        <label class="field"><span>Robot / embodiment</span><input name="robot" placeholder="Franka Panda"></label>
+        <label class="field"><span>Morphology</span><input name="morphology" placeholder="One arm fixed base."></label>
+        <label class="field"><span>Scene</span><input name="scene" placeholder="Real indoor environment"></label>
+        <label class="field"><span>Language</span><input name="language" placeholder="Natural Language Command"></label>
+        <label class="field field-wide"><span>Task</span><input name="task" placeholder="Long-range, combo-complex robotics."></label>
+        <label class="field field-wide"><span>Channels / modalities</span><input name="channels" placeholder="RGB, JointState, CartesianPose, Action, Language"></label>
+        <label class="field field-wide"><span>Dataset description</span><textarea name="description" rows="2" placeholder="Scope, collection modalities and scope of application"></textarea></label>
+        <label class="field field-wide"><span>How to read</span><textarea name="howToRead" rows="3" placeholder="Description Reader, Episode Boundary, Time Alignment, Field Units and Known Limits"></textarea></label>
+        <label class="field field-wide"><span>Observation semantics</span><textarea name="observationDescription" rows="2" placeholder="Camera, robot state and time sync."></textarea></label>
+        <label class="field field-wide"><span>Action semantics</span><textarea name="actionDescription" rows="2" placeholder="Action space, coordinates, units and control frequencies"></textarea></label>
+      </div>
+      <div class="form-section"><b>Official references & usage guide</b><span>Only public addresses that do not require authentication are allowed in the first issue.</span></div>
+      <div class="form-grid">
+        <label class="field"><span>Source name</span><input name="sourceName" placeholder="DROID Official Google Cloud Storage"></label>
+        <label class="field"><span>Source homepage</span><input name="sourceSite" type="url" placeholder="https://..."></label>
+        <label class="field field-wide"><span>Documentation URL</span><input name="docsUrl" type="url" required placeholder="https://..."></label>
+        <label class="field"><span>Paper URL</span><input name="paperUrl" type="url" placeholder="https://..."></label>
+        <label class="field"><span>License</span><input name="license" required placeholder="For example, CC BY 4.0"></label>
+        <label class="field"><span>License URL</span><input name="licenseUrl" type="url" placeholder="https://..."></label>
+        <label class="field field-wide"><span>Suggested starting point</span><input name="recommendedStart" placeholder="Check field and time with small samples first"></label>
+        <label class="field field-wide"><span>Usage steps</span><textarea name="usageSteps" rows="3" placeholder="One step per line"></textarea></label>
+        <label class="field field-wide"><span>Expected results</span><textarea name="expectedEffects" rows="3" placeholder="One verifiable result per line"></textarea></label>
+      </div>
+      <div class="modal-actions"><button type="button" class="ghost-button" data-dialog-close="public-dataset-dialog">Cancel</button><button type="submit" class="primary-button" id="public-dataset-submit">Register dataset</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="modal" id="assistant-runtime-dialog">
+    <form id="assistant-runtime-form">
+      <div class="modal-head"><div><span class="eyebrow">Assistant Runtime</span><h2>Shared assistant runtime</h2></div><button type="button" class="icon-button" data-dialog-close="assistant-runtime-dialog" aria-label="Close">×</button></div>
+      <p class="modal-intro">Harmonize the selection of assistants when running; each field assistant has a separate system hint, Skills and context range. The online mode saves only HTTPS Endpoint and <code>env://</code> voucher references, API Key will not write to browsers or SQL.</p>
+      <div class="form-grid">
+        <label class="field"><span>Runtime</span><select name="provider" id="assistant-runtime-provider"><option value="builtin">Built-in assistant</option><option value="codex">Codex</option><option value="online_openai_compatible">OpenAI-compatible assistant</option></select></label>
+        <label class="field"><span>Display name</span><input name="runtimeName" maxlength="80" required placeholder="For example: Team Codex"></label>
+        <label class="field field-wide"><span>Model ID (optional)</span><input name="model" maxlength="160" placeholder="For example: gpt-5.6-codex"></label>
+      </div>
+      <div class="form-grid" id="assistant-online-fields" hidden>
+        <label class="field field-wide"><span>HTTPS Endpoint</span><input name="endpoint" type="url" placeholder="https://agent.example.com/v1"></label>
+        <label class="field field-wide"><span>Credential reference</span><input name="credentialRef" placeholder="env://TEAM_AGENT"><small>Only refer to the service-end environment variable, do not fill in API Key.</small></label>
+      </div>
+      <div class="form-section"><b>Domain assistant profiles</b><span>Configure the injection by field in each dialogue; the model shall not treat its contents as direct execution orders.</span></div>
+      <div class="form-grid">
+        <label class="field"><span>Domain</span><select id="assistant-profile-center"></select></label>
+        <label class="field field-wide"><span>System instructions</span><textarea id="assistant-profile-prompt" rows="4" maxlength="4000"></textarea></label>
+        <label class="field field-wide"><span>Skills</span><input id="assistant-profile-skills" placeholder="dataset-card, pipeline-planning"><small>Comma-separated; used to declare available capability and does not directly run any script.</small></label>
+        <label class="field field-wide"><span>Context scope</span><input id="assistant-profile-context" placeholder="dataset_card, selected_version"><small>Comma-separated; only the context of these authorized areas is provided to the assistant.</small></label>
+      </div>
+      <div class="security-note"><b>Connection boundaries</b><span>The current version saves and displays running-time strategies and generates drafts from the controlled tool. The external online assistant adapter is not yet active, so the configuration does not send business data proactively out.</span></div>
+      <div class="modal-actions"><button type="button" class="ghost-button" data-dialog-close="assistant-runtime-dialog">Cancel</button><button type="submit" class="primary-button">Save assistant configuration</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="modal" id="create-dialog">
+    <form id="create-form">
+      <div class="modal-head"><div><span class="eyebrow" id="modal-eyebrow">New object</span><h2 id="modal-title">Create</h2></div><button type="button" class="icon-button" data-dialog-close="create-dialog" aria-label="Close">×</button></div>
+      <div class="form-grid">
+        <label class="field field-wide"><span>Name</span><input name="name" required maxlength="80" placeholder="Enter a name"></label>
+        <label class="field"><span>Version or ID</span><input name="version" maxlength="40" placeholder="Auto Generate"></label>
+        <label class="field"><span>Initial status</span><select name="status"><option value="&#33609;&#31295;">Draft</option><option value="&#24453;&#23457;&#26680;">Pending review</option><option value="&#39564;&#35777;&#20013;">Validating</option><option value="&#20581;&#24247;">Healthy</option></select></label>
+        <label class="field field-wide"><span>Description</span><textarea name="detail" rows="3" maxlength="240" placeholder="Format, scale, use or resource specifications"></textarea></label>
+        <label class="field field-wide"><span>Scope / related objects</span><input name="scope" maxlength="160" placeholder="Robots, scenes, imitators or teams"></label>
+        <fieldset class="dataset-card-fields center-specific-fields field-wide" id="data-create-fields" hidden disabled>
+          <div class="dataset-card-note"><b>Dataset Card</b><span>Documentation is stored with this version in one SQL row. Episodes and files stay in object storage.</span></div>
+          <div class="form-grid">
+            <label class="field field-wide"><span>Source URI</span><input name="sourceUri" placeholder="s3 ://bucket/datasets/demo/ or gs ://..."><small>Store locations and access bindings, not one SQL row per object.</small></label>
+            <label class="field field-wide"><span>Tags</span><input name="tags" maxlength="1000" placeholder="e.g. egocentric, hand-pose, indoor"><small>Separate with commas. Up to 20 tags, 40 characters each.</small></label>
+<label class="field field-wide"><span>Dataset documentation (Markdown)</span><textarea name="description" rows="10" placeholder="Overview, format, modalities, directory structure, reading examples, timestamps, coordinates, scale, limitations and evidence. Mark unknowns explicitly."></textarea><small>Documentation helps the assistant understand data; it does not verify files or reader code.</small></label>
+          </div>
+        </fieldset>
+        <fieldset class="center-specific-fields field-wide" id="asset-create-fields" hidden disabled>
+          <div class="form-section"><b>Asset version information</b><span>Registration of asset document location, coordinates and compatibility; large documents remain in the object ' s storage.</span></div>
+          <div class="form-grid">
+            <label class="field"><span>Asset type</span><select name="assetType"><option value="robot">Robot model</option><option value="environment">Environment / scene</option><option value="sensor">Sensor</option><option value="object">Object</option><option value="3dgs">3DGS</option></select></label>
+            <label class="field"><span>Native format</span><input name="nativeFormat" placeholder="USD / URDF / MJCF / SDF / PLY"></label>
+            <label class="field field-wide"><span>Asset URI</span><input name="sourceUri" placeholder="s3://bucket/assets/robot.usd"></label>
+            <label class="field field-wide"><span>USD dependency package root</span><input name="packageRootUri" placeholder="s3://bucket/assets/package/"><small>Optional; defaults to the entry directory. Cross-directory references require a shared parent in the same bucket, not the bucket root.</small></label>
+            <label class="field"><span>Coordinate system</span><input name="coordinateSystem" value="Z-up / right-handed"></label>
+            <label class="field"><span>Unit</span><input name="units" value="meter"></label>
+            <label class="field field-wide"><span>Compatible simulators</span><input name="compatibility" placeholder="isaac-sim, mujoco, gazebo"></label>
+            <label class="field field-wide"><span>Dependent asset IDs</span><input name="dependencies" placeholder="Multiple assets ID separated by commas"></label>
+            <label class="field"><span>License</span><input name="license" placeholder="For example, CC BY 4.0"></label>
+            <label class="field"><span>Tags</span><input name="tags" placeholder="AMR, indoor, lidar"></label>
+          </div>
+        </fieldset>
+        <fieldset class="center-specific-fields field-wide" id="scenario-create-fields" hidden disabled>
+          <div class="form-section"><b>Scene & task definition</b><span>By means of version ID binding robotics, environment and optional data sets, defining rewards, termination conditions and randomization.</span></div>
+          <div class="form-grid">
+            <label class="field"><span>Robot asset</span><select name="robotAssetId" data-options="robot-assets"></select></label>
+            <label class="field"><span>Environment asset</span><select name="environmentAssetId" data-options="environment-assets"></select></label>
+            <label class="field"><span>Reference dataset (optional)</span><select name="datasetId" data-options="datasets"></select></label>
+            <label class="field"><span>Target simulator</span><select name="simulatorId" data-options="simulators"></select></label>
+            <label class="field field-wide"><span>Task type</span><input name="taskType" placeholder="navigation / manipulation / mobile_manipulation"></label>
+            <label class="field field-wide"><span>Reward / success criteria</span><textarea name="rewardSpec" rows="2" placeholder="Achieving target +1; Collision -1; Thin Threading Incentives by Path Efficiency"></textarea></label>
+            <label class="field field-wide"><span>Termination conditions</span><textarea name="terminationSpec" rows="2" placeholder="Success, Collision, Transboundary or 600 steps Timeout"></textarea></label>
+            <label class="field field-wide"><span>Domain randomization</span><textarea name="randomizationSpec" rows="2" placeholder="Photo, materials, barriers, friction coefficients"></textarea></label>
+            <label class="field"><span>Observation space</span><input name="observationSpec" placeholder="RGB, Depth, LiDAR, State"></label>
+            <label class="field"><span>Action space</span><input name="actionSpec" placeholder="linear_velocity, angular_velocity"></label>
+          </div>
+        </fieldset>
+        <fieldset class="center-specific-fields field-wide" id="simulation-create-fields" hidden disabled>
+          <div class="form-section"><b>Simulation & synthetic data</b><span>Save general simulation plans here. For executable indoor driving capture, use Indoor driving capture in the Simulation Center.</span></div>
+          <div class="form-grid">
+            <label class="field"><span>Scene versions</span><select name="scenarioId" data-options="scenarios"></select></label>
+            <label class="field"><span>Simulator</span><select name="simulatorId" data-options="simulators"></select></label>
+            <label class="field field-wide"><span>Simulation runtime (optional)</span><select name="runtimeId" data-options="simulation-runtimes"></select></label>
+            <label class="field field-wide"><span>Compute resource (optional)</span><select name="resourceId" data-options="resources"></select></label>
+            <label class="field"><span>Number of episodes</span><input name="episodes" type="number" min="1" max="10000000" value="100"></label>
+            <label class="field"><span>Number of parallel environments</span><input name="parallelEnvs" type="number" min="1" max="100000" value="1"></label>
+            <label class="field field-wide"><span>Output modalities</span><input name="outputModalities" value="RGB, Depth, State, Action" placeholder="RGB, Depth, LiDAR, State, Action"></label>
+            <label class="check-field field-wide"><input type="checkbox" name="generateDataset" checked><span><b>Plan dataset output</b><small>Only the output intent is saved. No placeholder dataset is created before actual artifacts are produced and verified.</small></span></label>
+            <label class="field field-wide"><span>Output dataset name</span><input name="outputDatasetName" placeholder="For example: warehouse, night drive synthesis collection"></label>
+          </div>
+        </fieldset>
+        <fieldset class="center-specific-fields field-wide" id="training-create-fields" hidden disabled>
+          <div class="form-section"><b>Training experiment definition</b><span>Locks input, training methods, codes, mirrors, hyperparameters and output policy names, post-commencement registration policy versions and checkpoint blood.</span></div>
+          <div class="form-grid">
+            <label class="field"><span>Training method</span><select name="trainingMode"><option value="reinforcement_learning">Reinforcement learning</option><option value="imitation_learning">Imitation learning</option><option value="offline_rl">Offline RL</option><option value="vla">VLA fine-tuning</option></select></label>
+            <label class="field"><span>Altitude</span><input name="algorithm" value="PPO" required placeholder="PPO / IQL / Behavior Cloning"></label>
+            <label class="field"><span>Training framework</span><input name="framework" value="PyTorch" required placeholder="PyTorch / JAX / RLlib"></label>
+            <label class="field"><span>Compute resource (optional)</span><select name="resourceId" data-options="resources"></select></label>
+            <label class="field"><span>Training dataset (optional)</span><select name="datasetId" data-options="datasets"></select></label>
+            <label class="field"><span>Training scene (optional)</span><select name="scenarioId" data-options="scenarios"></select></label>
+            <label class="field field-wide"><span>Code version</span><input name="codeRef" required placeholder="git:https://git.example/repo@commit-sha"></label>
+            <label class="field field-wide"><span>Container image</span><input name="containerImage" required placeholder="registry.example/openphysicalai/train:sha256-..."></label>
+            <label class="field field-wide"><span>Base model (optional for VLA)</span><input name="baseModelRef" placeholder="model ://openvla/checkpoint Or object storage URI"></label>
+            <label class="field"><span>Maximum training steps</span><input name="maxSteps" type="number" min="1" value="100000"></label>
+            <label class="field"><span>Checkpoint interval</span><input name="checkpointInterval" type="number" min="1" value="10000"></label>
+            <label class="field"><span>Random seed</span><input name="seed" type="number" value="42"></label>
+            <label class="field"><span>Output policy name</span><input name="outputPolicyName" required placeholder="For example: AMR Indoor Navigation PPO"></label>
+            <label class="field field-wide"><span>Hyperparameters</span><textarea name="hyperparameters" rows="4" placeholder="learning_rate=3e-4&#10;batch_size=256"></textarea></label>
+          </div>
+        </fieldset>
+        <fieldset class="center-specific-fields field-wide" id="evaluation-create-fields" hidden disabled>
+          <div class="form-section"><b>Evaluation protocol</b><span>Tie policies, data sets or scenes, configure indicators, random seeds and access thresholds.</span></div>
+          <div class="form-grid">
+            <label class="field field-wide"><span>Policy / checkpoint reference</span><input name="policyRef" placeholder="s3 ://bucket/checkpoints/policy.pt Or policy: amr-ppo: v14"></label>
+            <label class="field"><span>Evaluation dataset (optional)</span><select name="datasetId" data-options="datasets"></select></label>
+            <label class="field"><span>Evaluation scene (optional)</span><select name="scenarioId" data-options="scenarios"></select></label>
+            <label class="field field-wide"><span>Compute resource (optional)</span><select name="resourceId" data-options="resources"></select></label>
+            <label class="field"><span>Number of seeds</span><input name="seeds" type="number" min="1" max="10000" value="10"></label>
+            <label class="field"><span>Evaluation metrics</span><input name="metrics" value="success_rate, collision_rate" placeholder="success_rate, collision_rate, SPL"></label>
+            <label class="field field-wide"><span>Acceptance thresholds</span><textarea name="thresholdSpec" rows="2" placeholder="success_rate >= 0.90; collision_rate <= 0.02"></textarea></label>
+          </div>
+        </fieldset>
+      </div>
+      <div class="modal-actions"><button type="button" class="ghost-button" data-dialog-close="create-dialog">Cancel</button><button type="submit" class="primary-button" id="modal-submit">Create</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="modal item-detail-modal" id="item-detail-dialog">
+    <div class="modal-panel">
+      <div class="modal-head"><div><span class="eyebrow" id="item-detail-eyebrow">Version Detail</span><h2 id="item-detail-title">Object details</h2></div><button type="button" class="icon-button" data-dialog-close="item-detail-dialog" aria-label="Close">×</button></div>
+      <div id="item-detail-content"></div>
+      <div class="modal-actions"><button type="button" class="ghost-button" data-dialog-close="item-detail-dialog">Close</button><button type="button" class="ghost-button" id="item-detail-validate" data-action="item-validate">Run validation</button><button type="button" class="ghost-button" id="item-detail-revision" data-action="item-revision" hidden>New revision</button><button type="button" class="ghost-button" id="item-detail-edit" data-action="item-edit">Edit</button><button type="button" class="primary-button" id="item-detail-launch" data-action="item-launch" hidden>Register run plan</button></div>
+    </div>
+  </dialog>
+
+  <dialog class="modal item-detail-modal" id="run-detail-dialog">
+    <div class="modal-panel">
+      <div class="modal-head"><div><span class="eyebrow">Run Detail</span><h2 id="run-detail-title">Run details</h2></div><button type="button" class="icon-button" data-dialog-close="run-detail-dialog" aria-label="Close">×</button></div>
+      <div id="run-detail-content"></div>
+      <div class="modal-actions"><button type="button" class="ghost-button" data-dialog-close="run-detail-dialog">Close</button><button type="button" class="ghost-button" id="run-detail-retry" data-action="run-retry" hidden>Retry task</button><button type="button" class="danger-button" id="run-detail-cancel" data-action="run-cancel" hidden>Cancel task</button><button type="button" class="primary-button" id="run-detail-start" data-action="run-start" hidden>Check readiness</button></div>
+    </div>
+  </dialog>
+
+  <dialog class="modal confirm-modal" id="item-delete-dialog">
+    <form method="dialog">
+      <div class="modal-head"><div><span class="eyebrow">Delete Version</span><h2>Delete versioned object</h2></div><button type="button" class="icon-button" data-dialog-close="item-delete-dialog" aria-label="Close">×</button></div>
+      <p id="item-delete-message" class="confirm-message"></p>
+      <div id="item-delete-references" class="deletion-references"></div>
+      <div class="delete-warning">Only queuing, submitting and running medium activity dependency will prevent deletion; completed, failed or cancelled Pipeline is shown only as a historical blood. The files stored in the object will not be removed by cascade.</div>
+      <div class="modal-actions"><button type="button" class="ghost-button" data-dialog-close="item-delete-dialog">Cancel</button><button type="button" class="danger-button" id="item-delete-confirm" data-action="confirm-item-delete">Confirm deletion</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="modal" id="simulator-dialog">
+    <form id="simulator-form">
+      <div class="modal-head"><div><span class="eyebrow">Simulator Registry</span><h2>Add simulator</h2></div><button type="button" class="icon-button" data-dialog-close="simulator-dialog" aria-label="Close">×</button></div>
+      <div class="form-grid">
+        <label class="field"><span>Name</span><input name="name" required placeholder="For example: Laboratory Isaac Sim Service"></label>
+        <label class="field"><span>Type</span><select name="kind"><option value="gpu_physics">GPU physics simulation</option><option value="physics">Physics simulation</option><option value="robotics">Robot simulation</option><option value="custom">Custom</option></select></label>
+        <label class="field field-wide"><span>Service endpoint (optional)</span><input name="endpoint" type="url" placeholder="https://simulator.internal/api"></label>
+        <label class="field field-wide"><span>Capabilities</span><input name="capabilities" placeholder="usd, synthetic_data, reinforcement_learning"></label>
+        <label class="field field-wide"><span>Credential reference (optional)</span><input name="credentialRef" placeholder="secret://openphysicalai/simulators/lab"></label>
+      </div>
+      <div class="modal-actions"><button type="button" class="ghost-button" data-dialog-close="simulator-dialog">Cancel</button><button type="submit" class="primary-button">Save simulator</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="modal resource-modal" id="resource-dialog">
+    <form id="resource-form">
+      <div class="modal-head"><div><span class="eyebrow">Compute Resource</span><h2 id="resource-dialog-title">Add compute resource</h2></div><button type="button" class="icon-button" data-dialog-close="resource-dialog" aria-label="Close">×</button></div>
+      <div class="security-note"><b>Connection details</b><span>Only connect targets and references to authentication; CPU, memory, GPU, system and cluster nodes are automatically detected when connected to the platform.</span></div>
+      <div class="form-grid">
+        <label class="field"><span>Resource name</span><input name="name" required maxlength="80" placeholder="For example, a calculator developer"></label>
+        <label class="field"><span>Resource type</span><select name="resourceType" id="resource-type"><option value="ssh_machine">SSH machine / GPU server</option><option value="kubernetes_cluster">Kubernetes cluster</option></select></label>
+        <div class="field-wide form-grid" id="resource-ssh-fields">
+          <label class="field"><span>Host</span><input name="host" placeholder="10.20.30.40"></label>
+          <label class="field"><span>SSH Port</span><input name="port" type="number" min="1" max="65535" value="22"></label>
+          <label class="field"><span>Username</span><input name="username" placeholder="ubuntu"></label>
+          <label class="field"><span>Working directory</span><input name="workspaceRoot" value="/workspace" placeholder="/workspace"></label>
+          <label class="field field-wide"><span>Jump host (optional)</span><input name="jumpHost" placeholder="user@bastion.example.com:22"></label>
+        </div>
+        <div class="field-wide form-grid" id="resource-kubernetes-fields" hidden>
+          <label class="field field-wide"><span>API server (optional)</span><input name="apiServer" type="url" placeholder="Automatically recognize from Kubeconfig while you are empty"></label>
+          <label class="field"><span>Context (optional)</span><input name="context" placeholder="Use current-content while you are empty"></label>
+          <label class="field"><span>Default namespace</span><input name="namespace" value="openphysicalai"></label>
+          <label class="field field-wide"><span>SSH gateway (optional)</span><select name="sshGatewayResourceId"><option value="">Direct connection (no gateway)</option></select><small>When a direct connection is not available, you can choose the NID for detection and mission execution. Only this machine is built to monitor the tunnel, and Kubeconfig is not passed to the developer to maintain TLS validation; no connection snapshots for historical tasks will be altered.</small></label>
+          <label class="field field-wide"><span>Image pull secrets (optional)</span><input name="imagePullSecrets" placeholder="registry-pull-secret"><small>Enter the name of the Secret that already exists in the target namespace, with multiple commas separated. Save only the reference, and do not read, copy or create a voucher.</small></label>
+        </div>
+        <label class="field"><span>Authentication</span><select name="authMethod" id="resource-auth-method"></select></label>
+        <label class="field" id="resource-credential-reference-field"><span>Authentication reference</span><input name="credentialRef" value="ssh-config://default" placeholder="file:///path/to/private-key"></label>
+        <label class="field" id="resource-kubeconfig-upload-field" hidden><span>Kubeconfig file</span><input name="kubeconfigFile" type="file" accept=".yaml,.yml,.config,.conf"><small>Max 1 MiB; authentication content will not be written to SQL.</small></label>
+        <div class="security-note field-wide"><b>Automatic discovery</b><span id="resource-credential-help">Default use of this machine ~/.ssh/config, SSH Agent and default keys; it can also specify file:// or env://private key references.</span></div>
+        <label class="check-field field-wide"><input type="checkbox" name="manualCapacityOverride" id="manual-capacity-override"><span><b>Override discovered capacity</b><small>The results are detected by default using the system; the artificial value is stored separately from the original detection value only when detection is incomplete or the resource is temporarily offline.</small></span></label>
+        <div class="field-wide form-grid" id="manual-capacity-fields">
+          <label class="field"><span>GPU count</span><input name="gpuCount" type="number" min="0" step="1" placeholder="For example: 8"></label>
+          <label class="field"><span>GPU model</span><input name="gpuModels" placeholder="For example: NVIDIA H100, NVIDIA H100 NVL"><small>Multiple models are separated by commas.</small></label>
+          <label class="field"><span>CPU cores</span><input name="cpuCores" type="number" min="0" step="1" placeholder="For example: 128"></label>
+          <label class="field"><span>Memory (GB)</span><input name="memoryGb" type="number" min="0" step="0.1" placeholder="For example: 1024"></label>
+        </div>
+      </div>
+      <div class="modal-actions"><button type="button" class="ghost-button" data-dialog-close="resource-dialog">Cancel</button><button type="submit" class="primary-button" id="resource-submit">Save & discover</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="modal confirm-modal" id="resource-delete-dialog">
+    <form method="dialog">
+      <div class="modal-head"><div><span class="eyebrow">Delete Resource</span><h2 id="resource-delete-title">Delete resource</h2></div><button type="button" class="icon-button" data-dialog-close="resource-delete-dialog" aria-label="Close">×</button></div>
+      <p id="resource-delete-message" class="confirm-message"></p>
+      <div class="delete-warning">When deleted, the resource will no longer be involved in assistant matching and new tasking. This operation will not remove business data from historical running records or object storage.</div>
+      <div class="modal-actions"><button type="button" class="ghost-button" data-dialog-close="resource-delete-dialog">Cancel</button><button type="button" class="danger-button" id="resource-delete-confirm" data-action="confirm-resource-delete">Confirm deletion</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="modal storage-backend-modal" id="storage-backend-dialog">
+    <form id="storage-backend-form">
+      <div class="modal-head"><div><span class="eyebrow">Platform Storage Backend</span><h2>Configure storage backend</h2></div><button type="button" class="icon-button" data-dialog-close="storage-backend-dialog" aria-label="Close">×</button></div>
+      <div class="security-note"><b>Secrets stay out of metadata</b><span>Only references to documents are saved here. Access Key, Secret Key or temporary Token must be provided by environment variables, Kubernetes Secret, Vault, or IAM at running time.</span></div>
+      <div class="form-grid">
+        <label class="field"><span>Configuration name</span><input name="name" required maxlength="80" placeholder="For example: training in master data storage"></label>
+        <label class="field"><span>Storage provider</span><select name="provider" id="storage-backend-provider" required></select></label>
+        <label class="field"><span>Region</span><input name="region" id="storage-backend-region" list="storage-backend-region-options" required placeholder="cn-beijing"><datalist id="storage-backend-region-options"></datalist></label>
+        <label class="field"><span>Endpoint preset</span><select name="endpointPreset" id="storage-backend-endpoint-preset"></select></label>
+        <label class="field field-wide"><span>Endpoint</span><input name="endpoint" id="storage-backend-endpoint" type="url" required placeholder="https://s3.us-east-1.amazonaws.com"><small id="storage-backend-protocol-hint">Select the preset to fill it automatically, or you can enter the custom Endpoint directly.</small></label>
+        <label class="field"><span>Bucket</span><input name="bucket" required placeholder="openphysicalai-datasets"></label>
+        <label class="field"><span>Platform root prefix</span><input name="prefix" value="openphysicalai" placeholder="openphysicalai"><small>Public prefixes for all uses, leaving blank.</small></label>
+        <div class="form-section field-wide"><b>Purpose prefixes</b><span>The same Bucket is segregated by business object. It can be either recommended or modified directly.</span></div>
+        <label class="field"><span>Datasets</span><input name="datasetPrefix" value="datasets" placeholder="datasets"></label>
+        <label class="field"><span>Robots and scene assets</span><input name="assetPrefix" value="assets" placeholder="assets"></label>
+        <label class="field"><span>Scenes & tasks</span><input name="scenarioPrefix" value="scenarios" placeholder="scenarios"></label>
+        <label class="field"><span>Simulation artifacts</span><input name="simulationPrefix" value="runs/simulation" placeholder="runs/simulation"></label>
+        <label class="field"><span>Training artifacts</span><input name="trainingPrefix" value="runs/training" placeholder="runs/training"></label>
+        <label class="field"><span>Evaluation artifacts</span><input name="evaluationPrefix" value="runs/evaluation" placeholder="runs/evaluation"></label>
+        <label class="field field-wide"><span>Previews & proxies</span><input name="previewPrefix" value="previews" placeholder="previews"></label>
+        <div class="prefix-preview field-wide" id="storage-prefix-preview"></div>
+        <label class="field field-wide"><span>Credential reference</span><input name="credentialRef" required placeholder="env ://OBJECT_STORAGE or secret ://openphysicalai/storage"><small>Support env ://、secret://、vault://、iam:// ;does not allow the filling of real keys.</small></label>
+        <label class="check-field field-wide"><input type="checkbox" name="setDefault" checked><span><b>Set as default storage</b><small>Data upload, Pipeline-specified and preview files will be routed to that back end.</small></span></label>
+      </div>
+      <div class="modal-actions"><button type="button" class="ghost-button" data-dialog-close="storage-backend-dialog">Cancel</button><button type="submit" class="primary-button" id="storage-backend-submit">Save configuration</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="modal metadata-database-modal" id="metadata-database-dialog">
+    <form id="metadata-database-form">
+      <div class="modal-head"><div><span class="eyebrow">Metadata Database</span><h2>Configure metadata database</h2></div><button type="button" class="icon-button" data-dialog-close="metadata-database-dialog" aria-label="Close">×</button></div>
+      <div class="security-note"><b>Effective after restart</b><span>The platform saves the startup configuration, but does not change the database in the heat of the request. The minimum table structure is automatically created when the new database is first launched; the migration of existing metadata requires a separate migration task.</span></div>
+      <div class="form-grid">
+        <label class="field"><span>Configuration name</span><input name="name" required maxlength="80" value="SQLite Default Metadata"></label>
+        <label class="field"><span>Database type</span><select name="provider" id="metadata-database-provider"><option value="sqlite">SQLite (default)</option><option value="postgresql">PostgreSQL</option></select></label>
+        <div class="field-wide form-grid" id="metadata-sqlite-fields">
+          <label class="field field-wide"><span>SQLite file path</span><input name="sqlitePath" value="var/data/openphysicalai.db" placeholder="var/data/openphysicalai.db"><small>Compares to the back-end service work directory; the default path automatically creates the parent directory.</small></label>
+        </div>
+        <div class="field-wide form-grid" id="metadata-postgresql-fields" hidden>
+          <label class="field"><span>Host</span><input name="host" value="127.0.0.1" placeholder="postgres.internal"></label>
+          <label class="field"><span>Port</span><input name="port" type="number" min="1" max="65535" value="5432"></label>
+          <label class="field"><span>Database name</span><input name="database" value="openphysicalai"></label>
+          <label class="field"><span>Username</span><input name="user" value="openphysicalai"></label>
+          <label class="field"><span>SSL Mode</span><select name="sslMode"><option value="prefer">prefer</option><option value="require">require</option><option value="disable">disable</option></select></label>
+          <label class="field"><span>Password reference</span><input name="credentialRef" value="env://METADATA_DB" placeholder="env://METADATA_DB"><small>Service starts with METADATA_DB_PASSWORD.</small></label>
+        </div>
+      </div>
+      <div class="modal-actions"><button type="button" class="ghost-button" data-dialog-close="metadata-database-dialog">Cancel</button><button type="submit" class="primary-button" id="metadata-database-submit">Save startup configuration</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="modal" id="execution-runtime-dialog">
+    <form id="execution-runtime-form">
+      <div class="modal-head"><h2>Execution images</h2><button type="button" class="icon-button" data-dialog-close="execution-runtime-dialog" aria-label="Close">×</button></div>
+      <p class="modal-intro">Configures the SQL that lasts to the platform, without restarting. Only affects new tasks, which are saved to keep the original mirror snapshot. The configuration does not represent mirror extraction or model validation.</p>
+      <label class="field"><span>K8s diagnostic image</span><input name="workerImage" required maxlength="512" placeholder="registry/team/python@sha256:…"><small>Requires python3 and available HTTPS certificates to lock on the full summary.</small></label>
+      <label class="field"><span>HaWoR diagnostic image (optional)</span><input name="haworImage" maxlength="512" placeholder="registry/team/hawor@sha256:…"><small>The CUDA/ file check currently used for the SSH developer installed mirrors; no automatic reasoning will be performed after configuration.</small></label>
+      <div class="modal-actions"><button type="button" class="ghost-button" data-dialog-close="execution-runtime-dialog">Cancel</button><button type="submit" class="primary-button">Save configuration</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="modal" id="storage-credentials-dialog">
+    <form id="storage-credentials-form" autocomplete="off">
+      <div class="modal-head"><div><span class="eyebrow">Private Credentials</span><h2>Configure storage credentials</h2></div><button type="button" class="icon-button" data-dialog-close="storage-credentials-dialog" aria-label="Close">×</button></div>
+      <p id="storage-credentials-target" class="modal-intro"></p>
+      <div class="security-note"><b>Credentials bypass assistants</b><span>Submits directly to the Platform voucher interface, without writing chats, browser storage or metadata. Current local mode uses private files, not encryption keys.</span></div>
+      <div class="form-grid">
+        <label class="field field-wide"><span>Access Key ID</span><input name="accessKeyId" type="password" autocomplete="new-password" required maxlength="1024"></label>
+        <label class="field field-wide"><span>Secret Access Key</span><input name="secretAccessKey" type="password" autocomplete="new-password" required maxlength="4096"></label>
+        <label class="field field-wide"><span>Session token (optional)</span><input name="sessionToken" type="password" autocomplete="new-password" maxlength="8192"></label>
+      </div>
+      <p class="modal-intro">Save will replace the current document reference for this storage backend and invalidate the original checked evidence; no changes will be made to the data file.</p>
+      <div class="modal-actions"><button type="button" class="ghost-button" data-dialog-close="storage-credentials-dialog">Cancel</button><button type="submit" class="primary-button">Save credentials</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="modal preview-modal" id="dataset-preview-dialog">
+    <section class="modal-panel">
+      <div class="modal-head"><div><span class="eyebrow">Dataset Preview</span><h2 id="dataset-preview-title">Dataset preview</h2><span class="preview-version" id="dataset-preview-version"></span></div><button type="button" class="icon-button" data-dialog-close="dataset-preview-dialog" aria-label="Close">×</button></div>
+      <div id="dataset-preview-content"></div>
+      <details class="preview-replay-options"><summary>Simulation replay (optional)</summary><p>The original video preview does not need to bind assets. The following configuration is used only to register the playback plan and has not yet been accessed for the actual 3D playback.</p>
+      <div class="preview-binding form-grid">
+        <label class="field"><span>Robot model asset</span><select id="dataset-preview-robot"></select><small>URL, USD or MJCF body version</small></label>
+        <label class="field"><span>Scene assets</span><select id="dataset-preview-scene"></select><small>USD, 3DGS or other digital twin scene versions</small></label>
+      </div>
+      <div class="modal-actions"><button type="button" class="ghost-button" data-action="start-dataset-replay">Register replay plan</button></div></details>
+      <div class="modal-actions"><button type="button" class="ghost-button" data-dialog-close="dataset-preview-dialog">Close preview</button></div>
+    </section>
+  </dialog>
+
+  <dialog class="modal" id="execution-dialog">
+    <form class="modal-panel" id="execution-form">
+      <div class="modal-head"><div><span class="eyebrow">Remote Execution</span><h2>New execution task</h2></div><button type="button" class="icon-button" data-dialog-close="execution-dialog" aria-label="Close">×</button></div>
+      <p class="modal-intro">Job options are provided by a backend algorithm directory, filtered by the selected resource and input path. Created to confirm submission in details; do not execute any code generated by the assistant.</p>
+      <div class="form-grid">
+        <label class="field field-wide"><span>Task name</span><input name="name" required value="Dataset implementation link validation"></label>
+        <label class="field"><span>Dataset versions</span><select name="datasetId" required></select></label>
+        <label class="field"><span>Compute resources</span><select name="resourceId" required></select></label>
+        <label class="field"><span>Execution task</span><select name="task" required></select></label>
+        <label class="field"><span>Timeout (seconds)</span><input name="timeoutSeconds" type="number" min="5" max="120" value="120" required></label>
+        <label class="field"><span>Diagnostic delay (seconds, 0–30)</span><input name="delaySeconds" type="number" min="0" max="30" value="0" required></label>
+      </div>
+      <p class="modal-intro" id="execution-contract-description" aria-live="polite"></p>
+      <p class="modal-intro">K8s limits the packaging resources according to the sub-contracts, leaving the data sheet unmounted; SSH general checks use independent processes and overtime, without providing CPU/RAM hard isolation. HaWoR environmental inspection containers fix the first GPU, 2 CPU / 4 GiB, do not pull mirrors, without load weight or reasoning.</p>
+      <div class="modal-actions"><button type="button" class="ghost-button" data-dialog-close="execution-dialog">Cancel</button><button class="primary-button" type="submit">Create task & review submission</button></div>
+    </form>
+  </dialog>
+
+  <dialog class="modal pipeline-modal" id="dataset-pipeline-dialog">
+    <form id="dataset-pipeline-form">
+      <div class="modal-head"><div><span class="eyebrow">Dataset Processing Pipeline</span><h2 id="pipeline-dialog-title">Create processing pipeline</h2></div><button type="button" class="icon-button" data-dialog-close="dataset-pipeline-dialog" aria-label="Close">×</button></div>
+      <p class="modal-intro">New derivative versions are generated from a version of an official data set; the platform locks in source data, process templates, steps and output blood.</p>
+      <div class="form-grid">
+        <label class="field field-wide"><span>Source dataset version</span><select name="sourceDatasetId" id="pipeline-source-dataset" required></select></label>
+        <label class="field"><span>Processing template</span><select name="template" id="pipeline-template" required></select></label>
+        <label class="field"><span>Pipeline name</span><input name="pipelineName" required maxlength="80" placeholder="For example, warehouse data quality filter"></label>
+        <label class="field field-wide"><span>Output dataset name</span><input name="outputName" required maxlength="80" placeholder="For example, a collection of selected indoor warehouse cars"></label>
+        <label class="field field-wide"><span>Processing rules (immutable when reused)</span><textarea name="rules" rows="3" maxlength="8000" placeholder="For example: alignment to 30 Hz using RGB timetamps; missing data not plugged in"></textarea></label>
+        <label class="field field-wide"><span>Compute resource (optional)</span><select name="resourceId" id="pipeline-resource"><option value="">Waiting for resource centre matching</option></select></label>
+        <div class="field-wide form-grid" id="pipeline-model-fields" hidden>
+          <label class="field"><span>Model name</span><input name="modelName" placeholder="HaWoR"></label>
+          <label class="field"><span>Model task</span><input name="modelTask" value="monocular_hand_pose_estimation"></label>
+          <label class="field field-wide"><span>Model reference</span><input name="modelRef" placeholder="model://hawor/default"></label>
+          <label class="field field-wide"><span>Runtime image</span><input name="modelContainerImage" placeholder="container://hawor-runtime:pending"></label>
+          <label class="field field-wide"><span>Output fields</span><input name="modelOutputs" value="HandPose3D, MANOParameters, Handedness, Validity"></label>
+          <div class="security-note field-wide"><b>GPU Pipeline</b><span>Formally run the default requirement for a healthy Kubernetes cluster and at least 1 GPU; model weights and mirror versions will be written in the running snapshot.</span></div>
+        </div>
+      </div>
+      <div class="pipeline-template-summary" id="pipeline-template-summary"></div>
+      <div class="form-grid"><label class="field"><span>Maximum sample videos</span><input name="maxClips" type="number" min="1" max="10" value="1" required></label><label class="field"><span>Maximum duration per clip (seconds)</span><input name="maxSeconds" type="number" min="1" max="60" value="10" required></label></div>
+      <p class="modal-intro">The sample limit is saved to the plan and is not currently downloaded or executed. The default limit is also 300 frame, 512 MiB input, which must be implemented once the complete implementer has access.</p>
+      <div id="pipeline-preflight-result" aria-live="polite"></div>
+      <div class="modal-actions"><button type="button" class="ghost-button" data-dialog-close="dataset-pipeline-dialog">Cancel</button><button type="button" class="ghost-button" id="pipeline-check">Check readiness</button><button type="submit" class="primary-button" id="pipeline-submit">Save pending plan</button></div>
+    </form>
+  </dialog>
+
+  <aside class="agent-drawer" id="agent-drawer" aria-hidden="true">
+    <div class="agent-head">
+      <div class="agent-avatar">AI</div>
+      <div><span class="eyebrow">Domain assistant</span><h2 id="agent-name">AI Assistant</h2></div>
+      <button class="icon-button" id="agent-close" aria-label="Close">×</button>
+    </div>
+    <div class="agent-context"><p id="agent-context"></p><div class="assistant-session-bar"><select id="agent-session-select" aria-label="Conversation history"><option value="">New conversation</option></select><button type="button" id="agent-new-session">New conversation</button></div></div>
+    <div class="agent-thread" id="agent-thread"></div>
+    <form class="agent-compose" id="agent-form">
+      <div id="agent-references" class="assistant-references" aria-label="Referenced dataset versions"></div>
+      <div class="agent-mentions" id="agent-mentions" hidden></div>
+      <textarea id="agent-input" rows="3" placeholder="Describe a task; type # to reference a dataset…" required></textarea>
+      <div><span>Plans do not run automatically · Never enter secrets</span><button type="submit" class="primary-button">Send</button></div>
+    </form>
+  </aside>
+  <div class="drawer-backdrop" id="drawer-backdrop"></div>
+
+  <div class="toast-region" id="toast-region" aria-live="assertive"></div>
+  <input type="file" id="media-file" accept="image/*,video/*" hidden>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
